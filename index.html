@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Помощник</title>
+<style>
+:root{color-scheme:light dark}
+body{font:17px/1.5 system-ui;max-width:560px;margin:auto;padding:20px}
+input,button,.pick{box-sizing:border-box;width:100%;font:inherit;padding:14px;margin:6px 0;border-radius:12px;border:1px solid #8886}
+button,.pick{display:block;text-align:center;background:#5b4be1;color:#fff;border:0}
+#out{white-space:pre-wrap}
+</style>
+<h1>AI Помощник</h1>
+<input id="key" type="password" placeholder="API-ключ">
+<input id="model" placeholder="Модель">
+<label class="pick">Выбрать снимок экрана<input id="file" type="file" accept="image/*" hidden></label>
+<p id="out" aria-live="polite">Сделайте снимок задания и выберите его здесь.</p>
+<button id="copy" hidden>Скопировать ответ</button>
+<script>
+const $=id=>document.getElementById(id);
+$('key').value=localStorage.getItem('key')||'';
+$('model').value=localStorage.getItem('model')||'gemini-3.8-flash';
+$('file').onchange=async()=>{
+  const f=$('file').files[0]; if(!f)return;
+  localStorage.setItem('key',$('key').value.trim());
+  localStorage.setItem('model',$('model').value.trim());
+  $('out').textContent='Решаю…'; $('copy').hidden=true;
+  try{
+    const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',{method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('key').value.trim()},
+      body:JSON.stringify({model:$('model').value.trim(),messages:[{role:'user',content:[
+        {type:'text',text:'Реши задание на снимке. Дай ответ и краткое объяснение на языке задания.'},
+        {type:'image_url',image_url:{url}}]}]})});
+    if(!res.ok)throw new Error('Ошибка '+res.status+'. Проверьте ключ и название модели.');
+    $('out').textContent=(await res.json()).choices[0].message.content; $('copy').hidden=false;
+  }catch(e){$('out').textContent=e.message}
+  $('file').value='';
+};
+$('copy').onclick=()=>navigator.clipboard.writeText($('out').textContent);
+</script>
+</html>
